@@ -23,11 +23,11 @@ class LogViewer
             $files = [];
 
             foreach (config('log-viewer.include_files', []) as $pattern) {
-                $files = array_merge($files, rglob(storage_path() . '/logs/' . $pattern));
+                $files = array_merge($files, static::glob($pattern));
             }
 
             foreach (config('log-viewer.exclude_files', []) as $pattern) {
-                $files = array_diff($files, rglob(storage_path() . '/logs/' . $pattern));
+                $files = array_diff($files, static::glob($pattern));
             }
 
             $files = array_reverse($files);
@@ -87,5 +87,30 @@ class LogViewer
     public function clearCacheAll(): void
     {
         self::getFiles()->each->clearIndexCache();
+    }
+
+    /**
+     * Files matching the pattern, in sub-directories too. Relative patterns are
+     * resolved against storage/logs; absolute ones (e.g. /var/log/nginx/*.log) are used as is.
+     *
+     * @return array<int, string>
+     */
+    protected static function glob(string $pattern): array
+    {
+        $isAbsolute = str_starts_with($pattern, '/')
+            || str_starts_with($pattern, '\\')
+            || preg_match('#^[A-Za-z]:[/\\\\]#', $pattern) === 1;
+
+        if (! $isAbsolute) {
+            $pattern = storage_path('logs') . '/' . $pattern;
+        }
+
+        $files = glob($pattern) ?: [];
+
+        foreach (glob(dirname($pattern) . '/*', GLOB_ONLYDIR | GLOB_NOSORT) ?: [] as $directory) {
+            $files = array_merge($files, static::glob($directory . '/' . basename($pattern)));
+        }
+
+        return $files;
     }
 }

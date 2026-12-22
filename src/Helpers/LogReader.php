@@ -565,8 +565,7 @@ class LogReader
 
     protected function isValidRegex(string $regexString): bool
     {
-        set_error_handler(function (): void {
-        }, E_WARNING);
+        set_error_handler(function (): void {}, E_WARNING);
         $isValidRegex = preg_match($regexString, '') !== false;
         restore_error_handler();
 

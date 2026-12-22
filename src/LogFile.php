@@ -45,7 +45,11 @@ class LogFile
         }
 
         $file = LogViewer::getFile($selectedFileName);
-        $logQuery = $file?->logs()->only($selectedLevels);
+
+        // A fresh reader per call: the shared instance keeps the previous call's query,
+        // direction and selected log (wrong results under Octane, in queues, or on a second call).
+        // The scanned index itself is shared through the cache.
+        $logQuery = $file ? (new LogReader($file))->only($selectedLevels) : null;
 
         if ($query && $query !== 'null') {
             try {
@@ -80,6 +84,7 @@ class LogFile
             'logs' => $logs,
             'memoryUsage' => $memoryUsage,
             'requestTime' => $requestTime,
+            'queryError' => $queryError ?? null,
         ];
     }
 }

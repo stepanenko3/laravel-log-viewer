@@ -19,7 +19,7 @@ trait HasLocalCache
     protected function cache(string $key, callable $callable, $ttl = null): mixed
     {
         if (! $this->hasLocalCache($key) && ! $this->hasRemoteCache($key)) {
-            $this->cacheSet($callable(), $ttl);
+            $this->cacheSet($key, $callable(), $ttl);
         }
 
         return $this->cacheGet($key);
