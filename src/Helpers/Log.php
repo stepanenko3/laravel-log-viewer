@@ -34,13 +34,28 @@ class Log
         string $fileName,
         int $filePosition,
     ) {
-        $matches = [];
-        $pattern = self::LOG_CONTENT_PATTERN . $level . self::LOG_CONTENT_PATTERN_2;
         [$firstLine, $theRestOfIt] = explode("\n", $text, 2) + [1 => ''];
-        preg_match($pattern, $firstLine, $matches);
+        $server = LineFormat::parseServerLine($firstLine);
 
-        if (empty($matches)) {
-            return;
+        if ($server !== null) {
+            // nginx, php-fpm or PHP's error_log: their time is in the server's zone unless the line names one.
+            $time = Carbon::parse($server['time'], $server['timezone'] ?? config('app.timezone', 'UTC'));
+            $micros = $server['micros'] !== null ? (int) str_pad(substr($server['micros'], 1, 6), 6, '0') : null;
+            $environment = $server['environment'];
+            $text = rtrim($server['text']) . "\n" . $theRestOfIt;
+        } else {
+            $matches = [];
+            preg_match(self::LOG_CONTENT_PATTERN . $level . self::LOG_CONTENT_PATTERN_2, $firstLine, $matches);
+
+            if (empty($matches)) {
+                return;
+            }
+
+            $time = Carbon::parse($matches[1]);
+            // we got microseconds!
+            $micros = ! empty($matches[2]) ? (int) substr($matches[2], 1, 6) : null;
+            $environment = $matches[3] ?? '';
+            $text = $matches[4] . "\n" . $theRestOfIt;
         }
 
         $this->index = $index;
@@ -48,15 +63,13 @@ class Log
         $this->fileName = $fileName;
         $this->filePosition = $filePosition;
 
-        $this->environment = $matches[3] ?? '';
-        $this->time = Carbon::parse($matches[1])->tz(config('app.timezone', 'UTC'));
+        $this->environment = $environment;
+        $this->time = $time->tz(config('app.timezone', 'UTC'));
 
-        if (! empty($matches[2])) {
-            // we got microseconds!
-            $this->time = $this->time->micros((int) substr($matches[2], 1, 6));
+        if ($micros !== null) {
+            $this->time = $this->time->micros($micros);
         }
 
-        $text = $matches[4] . "\n" . $theRestOfIt;
         $this->text = mb_convert_encoding(explode("\n", $text, 2)[0], 'UTF-8', 'UTF-8');
 
         if (session()->get('log-viewer:shorter-stack-traces', false)) {

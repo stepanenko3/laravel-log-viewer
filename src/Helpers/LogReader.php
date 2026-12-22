@@ -385,7 +385,7 @@ class LogReader
         $currentLogPosition = ftell($this->fileHandle);
 
         while (($line = fgets($this->fileHandle)) !== false) {
-            if (preg_match(self::LOG_MATCH_PATTERN, $line) === 1) {
+            if (LineFormat::startsEntry($line)) {
                 if ($currentLog !== '') {
                     if (null === $this->query || preg_match($this->query, $currentLog)) {
                         $this->indexLogPosition($this->nextLogIndex, $currentLogLevel, $currentLogPosition);
@@ -396,15 +396,7 @@ class LogReader
                 }
 
                 $currentLogPosition = ftell($this->fileHandle) - strlen($line);
-                $lowercaseLine = strtolower($line);
-
-                foreach ($levels as $level) {
-                    if (strpos($lowercaseLine, '.' . $level) || strpos($lowercaseLine, $level . ':')) {
-                        $currentLogLevel = $level;
-
-                        break;
-                    }
-                }
+                $currentLogLevel = LineFormat::level($line, $levels);
             }
 
             $currentLog .= $line;
@@ -604,20 +596,13 @@ class LogReader
         $currentLogLevel = '';
 
         while (($line = fgets($this->fileHandle)) !== false) {
-            if (preg_match(self::LOG_MATCH_PATTERN, $line) === 1) {
+            if (LineFormat::startsEntry($line)) {
                 if ($currentLog !== '') {
                     // found the next log, so let's stop the loop and return the log we found
                     break;
                 }
 
-                $lowercaseLine = strtolower($line);
-                foreach (self::getDefaultLevels() as $level) {
-                    if (strpos($lowercaseLine, '.' . $level) || strpos($lowercaseLine, $level . ':')) {
-                        $currentLogLevel = $level;
-
-                        break;
-                    }
-                }
+                $currentLogLevel = LineFormat::level($line, self::getDefaultLevels());
             }
 
             $currentLog .= $line;
