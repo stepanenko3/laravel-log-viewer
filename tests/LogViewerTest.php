@@ -91,6 +91,54 @@ class LogViewerTest extends TestCase
     }
 
     #[Test]
+    public function server_logs_nginx_php_fpm_and_php_error_log_are_read(): void
+    {
+        // #38 in nova-logs-tool: these files listed fine but showed no entries.
+        config(['app.timezone' => 'UTC']);
+        File::put($this->logs . '/nginx-error.log', implode('', [
+            "2026/12/22 16:07:40 [error] 1234#1234: *5 open() \"/srv/public/x.png\" failed (2: No such file or directory), client: 127.0.0.1\n",
+            "2026/12/22 16:08:00 [warn] 1234#1234: *7 an upstream response is buffered to a temporary file\n",
+            "2026/12/22 16:09:00 [crit] 1234#1234: connect() to unix:/run/php.sock failed (13: Permission denied)\n",
+        ]));
+        File::put($this->logs . '/php-fpm.log', implode('', [
+            "[22-Dec-2026 16:00:00] NOTICE: fpm is running, pid 1\n",
+            "[22-Dec-2026 16:01:00] WARNING: [pool www] child 12 said into stderr: \"boom\"\n",
+            "[22-Dec-2026 16:02:00.250000] ERROR: unable to bind listening socket\n",
+        ]));
+        File::put($this->logs . '/php_errors.log', implode('', [
+            "[22-Dec-2026 16:10:00 UTC] PHP Warning:  Undefined variable \$x in /srv/a.php on line 3\n",
+            "[22-Dec-2026 16:11:00 Europe/Kyiv] PHP Fatal error:  Uncaught Exception: no in /srv/b.php:4\n",
+            "Stack trace:\n#0 {main}\n  thrown in /srv/b.php on line 4\n",
+            "[22-Dec-2026 16:12:00 UTC] PHP Deprecated:  strlen(): Passing null in /srv/c.php on line 9\n",
+        ]));
+
+        $nginx = LogFile::get('nginx-error.log', direction: LogFile::OLDEST_FIRST)['logs']->items();
+        $this->assertCount(3, $nginx);
+        $this->assertSame(['error', 'warning', 'critical'], array_map(fn ($log) => $log->level->value, $nginx));
+        $this->assertSame('nginx', $nginx[0]->environment);
+        $this->assertStringStartsWith('*5 open() "/srv/public/x.png" failed', $nginx[0]->text);
+        $this->assertSame('2026-12-22 16:07:40', $nginx[0]->time->format('Y-m-d H:i:s'));
+
+        $fpm = LogFile::get('php-fpm.log', direction: LogFile::OLDEST_FIRST)['logs']->items();
+        $this->assertSame(['notice', 'warning', 'error'], array_map(fn ($log) => $log->level->value, $fpm));
+        $this->assertSame('[pool www] child 12 said into stderr: "boom"', $fpm[1]->text);
+        $this->assertSame(250000, $fpm[2]->time->micro);
+        $this->assertSame('php-fpm', $fpm[2]->environment);
+
+        $php = LogFile::get('php_errors.log', direction: LogFile::OLDEST_FIRST)['logs']->items();
+        $this->assertSame(['warning', 'critical', 'notice'], array_map(fn ($log) => $log->level->value, $php));
+        $this->assertSame('PHP Warning: Undefined variable $x in /srv/a.php on line 3', $php[0]->text);
+        $this->assertStringContainsString('Stack trace:', $php[1]->fullText, 'continuation lines stay with their entry');
+        $this->assertSame('2026-12-22 14:11:00', $php[1]->time->format('Y-m-d H:i:s'), 'the zone in the line is used');
+
+        $this->assertSame(1, LogFile::get('php_errors.log', selectedLevels: ['critical'])['logs']->total());
+        $this->assertSame(1, LogFile::get('nginx-error.log', query: 'Permission denied')['logs']->total());
+
+        // Laravel lines are read exactly as before.
+        $this->assertSame(3, LogFile::get('laravel.log')['logs']->total());
+    }
+
+    #[Test]
     public function it_filters_by_level_and_query_and_paginates(): void
     {
         $this->assertSame(1, LogFile::get('laravel.log', selectedLevels: ['error'])['logs']->total());

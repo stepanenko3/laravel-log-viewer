@@ -77,7 +77,17 @@ used as they are:
 ],
 ```
 
-Only files in Laravel's log format (`[date] env.LEVEL: message`) are parsed into entries.
+These formats are parsed into entries:
+
+| Log | First line of an entry | Shown as environment |
+| --- | --- | --- |
+| Laravel | `[2026-12-22 16:07:40] local.ERROR: message` | `local` |
+| nginx error log | `2026/12/22 16:07:40 [error] 12#12: *5 message` | `nginx` |
+| php-fpm log | `[22-Dec-2026 16:07:40] WARNING: [pool www] message` | `php-fpm` |
+| PHP `error_log` | `[22-Dec-2026 16:07:40 UTC] PHP Warning:  message` | `php` |
+
+Lines that follow (stack traces) belong to the entry above them. Other formats (e.g. nginx's access log) are listed but
+show no entries. The web server user needs read access to files outside `storage/logs`.
 
 ## Testing
 
