@@ -30,13 +30,6 @@ jobs:
           php-version: ${{ matrix.php }}
           coverage: none
 
-      # TODO: remove once stepanenko3/laravel-pagination 2.0.0 (Laravel 13) is released.
-      - name: Use the unreleased laravel-pagination 2.0 on Laravel 13
-        if: matrix.laravel == '13'
-        run: |
-          composer config repositories.pagination vcs https://github.com/stepanenko3/laravel-pagination
-          composer require "stepanenko3/laravel-pagination:dev-upgrade/laravel-13 as 2.0.0" --no-update
-
       - name: Install dependencies
         run: |
           composer require "laravel/framework:^${{ matrix.laravel }}.0" --no-interaction --no-update
