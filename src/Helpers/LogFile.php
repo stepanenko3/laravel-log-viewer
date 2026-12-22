@@ -10,8 +10,7 @@ class LogFile
         public string $name,
         public string $path,
         public ?string $sizeFormatted = null
-    ) {
-    }
+    ) {}
 
     public static function fromPath(string $filePath): self
     {
@@ -44,12 +43,17 @@ class LogFile
 
     public function size(): int
     {
-        return filesize($this->path);
+        // PHP caches stat() results; without this a growing log is not rescanned in long-running processes.
+        clearstatcache(true, $this->path);
+
+        return (int) filesize($this->path);
     }
 
     public function lastModified(): int
     {
-        return filemtime($this->path);
+        clearstatcache(true, $this->path);
+
+        return (int) filemtime($this->path);
     }
 
     public function sizeFormatted(): string

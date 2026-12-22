@@ -36,7 +36,7 @@ class Log
     ) {
         $matches = [];
         $pattern = self::LOG_CONTENT_PATTERN . $level . self::LOG_CONTENT_PATTERN_2;
-        [$firstLine, $theRestOfIt] = explode("\n", $text, 2);
+        [$firstLine, $theRestOfIt] = explode("\n", $text, 2) + [1 => ''];
         preg_match($pattern, $firstLine, $matches);
 
         if (empty($matches)) {
@@ -53,7 +53,7 @@ class Log
 
         if (! empty($matches[2])) {
             // we got microseconds!
-            $this->time = $this->time->micros((int) $matches[2]);
+            $this->time = $this->time->micros((int) substr($matches[2], 1, 6));
         }
 
         $text = $matches[4] . "\n" . $theRestOfIt;
